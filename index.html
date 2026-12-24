@@ -3,187 +3,198 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Прямой звонок</title>
-    <script src="https://unpkg.com"></script>
+    <title>Прямой звонок (Без серверов)</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
-        .card { background: #1e1e1e; padding: 24px; border-radius: 16px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
-        h2 { margin-top: 0; font-size: 20px; }
-        .id-box { background: #2c2c2c; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 16px; margin: 12px 0; word-break: break-all; user-select: all; color: #00e676; }
-        input { width: 100%; padding: 14px; margin: 10px 0; border-radius: 8px; border: 1px solid #333; background: #252525; color: #fff; font-size: 16px; box-sizing: border-box; text-align: center; }
-        button { width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 8px; transition: 0.2s; }
-        .btn-call { background: #00c853; color: #000; }
-        .btn-answer { background: #2979ff; color: #fff; animation: pulse 1.5s infinite; }
-        .btn-hangup { background: #ff1744; color: #fff; }
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+        .card { background: #1e1e1e; padding: 20px; border-radius: 16px; width: 100%; max-width: 400px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+        h2 { margin-top: 0; font-size: 19px; }
+        .step { background: #262626; padding: 14px; border-radius: 12px; margin-bottom: 14px; text-align: left; }
+        .step-title { font-size: 13px; color: #00e676; font-weight: bold; margin-bottom: 8px; }
+        textarea { width: 100%; height: 65px; padding: 10px; border-radius: 8px; border: 1px solid #3a3a3a; background: #151515; color: #ccc; font-family: monospace; font-size: 11px; box-sizing: border-box; resize: none; }
+        button { width: 100%; padding: 13px; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 8px; }
+        .btn-green { background: #00c853; color: #000; }
+        .btn-blue { background: #2979ff; color: #fff; }
+        .btn-red { background: #ff1744; color: #fff; }
         .hidden { display: none; }
-        #status { margin-top: 16px; font-size: 14px; color: #aaa; }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+        #status { margin-top: 10px; font-size: 14px; color: #ffab00; font-weight: 500; }
     </style>
 </head>
 <body>
 
 <div class="card">
     <h2>Голосовая связь P2P</h2>
-    
-    <div>Ваш ID (отправьте собеседнику):</div>
-    <div id="my-id" class="id-box">Подключение к сети...</div>
-    <button id="copy-btn" style="background: #333; color: #fff; padding: 8px; font-size: 13px;">Скопировать ссылку для звонка</button>
+    <div id="status">Готов к работе</div>
 
-    <hr style="border-color: #333; margin: 20px 0;">
-
-    <div id="dial-controls">
-        <input type="text" id="peer-id-input" placeholder="Вставьте ID собеседника">
-        <button id="call-btn" class="btn-call">Позвонить</button>
+    <!-- Выбор роли -->
+    <div id="role-select" style="margin-top: 15px;">
+        <button class="btn-green" onclick="startCaller()">1. Я звоню (Создать код вызова)</button>
+        <button class="btn-blue" onclick="startCallee()">2. Мне звонят (Вставить код)</button>
     </div>
 
-    <div id="incoming-controls" class="hidden">
-        <p style="color: #00e676; font-weight: bold;">Входящий звонок!</p>
-        <button id="answer-btn" class="btn-answer">Ответить</button>
+    <!-- Экран звонящего -->
+    <div id="caller-ui" class="hidden" style="margin-top: 15px;">
+        <div class="step">
+            <div class="step-title">Шаг 1. Отправьте этот код собеседнику:</div>
+            <textarea id="offer-out" readonly placeholder="Генерация кода..."></textarea>
+            <button class="btn-green" onclick="copyText('offer-out', this)">Скопировать код вызова</button>
+        </div>
+        <div class="step">
+            <div class="step-title">Шаг 2. Вставьте ответный код от собеседника:</div>
+            <textarea id="answer-in" placeholder="Вставьте код ответа сюда..."></textarea>
+            <button class="btn-blue" onclick="acceptAnswer()">Соединить</button>
+        </div>
     </div>
 
-    <div id="active-controls" class="hidden">
-        <button id="hangup-btn" class="btn-hangup">Завершить разговор</button>
+    <!-- Экран отвечающего -->
+    <div id="callee-ui" class="hidden" style="margin-top: 15px;">
+        <div class="step">
+            <div class="step-title">Шаг 1. Вставьте код вызова от собеседника:</div>
+            <textarea id="offer-in" placeholder="Вставьте код сюда..."></textarea>
+            <button class="btn-blue" onclick="createAnswer()">Создать код ответа</button>
+        </div>
+        <div class="step hidden" id="answer-box">
+            <div class="step-title">Шаг 2. Отправьте этот ответ обратно звонящему:</div>
+            <textarea id="answer-out" readonly></textarea>
+            <button class="btn-green" onclick="copyText('answer-out', this)">Скопировать код ответа</button>
+        </div>
     </div>
 
-    <div id="status">Ожидание...</div>
+    <!-- Активный звонок -->
+    <div id="call-ui" class="hidden" style="margin-top: 15px;">
+        <p style="color: #00e676; font-size: 18px; font-weight: bold;">Вы в эфире!</p>
+        <button class="btn-red" onclick="location.reload()">Завершить разговор</button>
+    </div>
+
     <audio id="remote-audio" autoplay></audio>
 </div>
 
 <script>
-    const myIdEl = document.getElementById('my-id');
-    const copyBtn = document.getElementById('copy-btn');
-    const peerInput = document.getElementById('peer-id-input');
-    const callBtn = document.getElementById('call-btn');
-    const answerBtn = document.getElementById('answer-btn');
-    const hangupBtn = document.getElementById('hangup-btn');
-    const dialControls = document.getElementById('dial-controls');
-    const incomingControls = document.getElementById('incoming-controls');
-    const activeControls = document.getElementById('active-controls');
+    let pc;
+    let localStream;
     const statusEl = document.getElementById('status');
-    const remoteAudio = document.getElementById('remote-audio');
 
-    let localStream = null;
-    let currentCall = null;
-    let incomingCall = null;
-
-    // Генерируем короткий удобный ID из 6 символов
-    const shortId = Math.random().toString(36).substring(2, 8).toUpperCase();
-
-    // Инициализация PeerJS с набором STUN-серверов для обхода NAT
-    const peer = new Peer(shortId, {
-        config: {
-            iceServers: [
-                { urls: 'stun:https://google.com' },
-                { urls: 'stun:https://google.com' },
-                { urls: 'stun:stun.yandex.ru:3478' },
-                { urls: 'stun:stun.sipnet.ru:3478' }
-            ]
-        }
-    });
-
-    peer.on('open', (id) => {
-        myIdEl.textContent = id;
-        statusEl.textContent = 'Готов к работе';
-        
-        // Если перешли по прямой ссылке с ?call=ID, автоматически подставляем ID
-        const urlParams = new URLSearchParams(window.location.search);
-        const targetId = urlParams.get('call');
-        if (targetId) {
-            peerInput.value = targetId;
-            statusEl.textContent = 'Нажмите «Позвонить» для соединения';
-        }
-    });
-
-    peer.on('error', (err) => {
-        statusEl.textContent = 'Ошибка: ' + err.type;
-    });
-
-    // Копирование готовой ссылки со своим ID
-    copyBtn.onclick = () => {
-        const shareUrl = `${location.origin}${location.pathname}?call=${peer.id}`;
-        navigator.clipboard.writeText(shareUrl);
-        copyBtn.textContent = 'Ссылка скопирована!';
-        setTimeout(() => copyBtn.textContent = 'Скопировать ссылку для звонка', 2000);
+    const rtcConfig = {
+        iceServers: [
+            { urls: 'stun:stun.yandex.ru:3478' },
+            { urls: 'stun:stun.sipnet.ru:3478' },
+            { urls: 'stun:https://google.com' }
+        ]
     };
 
-    // Исходящий звонок
-    callBtn.onclick = async () => {
-        const targetId = peerInput.value.trim().toUpperCase();
-        if (!targetId) return alert('Введите ID собеседника');
-        
-        if (!await getMicrophone()) return;
-        statusEl.textContent = 'Вызов ' + targetId + '...';
-        const call = peer.call(targetId, localStream);
-        setupCallEvents(call);
-    };
+    async function initConnection() {
+        statusEl.textContent = 'Запрос микрофона...';
+        localStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+            video: false
+        });
 
-    // Входящий звонок
-    peer.on('call', (call) => {
-        incomingCall = call;
-        dialControls.classList.add('hidden');
-        incomingControls.classList.remove('hidden');
-        statusEl.textContent = 'Вам звонит ' + call.peer;
-    });
+        pc = new RTCPeerConnection(rtcConfig);
+        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
-    // Ответ на входящий звонок
-    answerBtn.onclick = async () => {
-        if (!incomingCall) return;
-        if (!await getMicrophone()) return;
-        incomingCall.answer(localStream);
-        setupCallEvents(incomingCall);
-        incomingControls.classList.add('hidden');
-    };
+        pc.ontrack = (event) => {
+            document.getElementById('remote-audio').srcObject = event.streams[0];
+        };
 
-    // Завершение звонка
-    hangupBtn.onclick = () => {
-        if (currentCall) currentCall.close();
-        resetUI();
-    };
+        pc.onconnectionstatechange = () => {
+            statusEl.textContent = 'Статус: ' + pc.connectionState;
+            if (pc.connectionState === 'connected') {
+                document.getElementById('caller-ui').classList.add('hidden');
+                document.getElementById('callee-ui').classList.add('hidden');
+                document.getElementById('call-ui').classList.remove('hidden');
+                statusEl.textContent = 'Соединение установлено';
+            }
+        };
+    }
 
-    async function getMicrophone() {
+    // Ждем сбора всех сетевых маршрутов (ICE candidates), чтобы упаковать всё в один код
+    function waitForIce(pc) {
+        return new Promise((resolve) => {
+            if (pc.iceGatheringState === 'complete') {
+                resolve();
+            } else {
+                const check = () => {
+                    if (pc.iceGatheringState === 'complete') {
+                        pc.removeEventListener('icegatheringstatechange', check);
+                        resolve();
+                    }
+                };
+                pc.addEventListener('icegatheringstatechange', check);
+                // Таймаут 3 секунды на случай долгого опроса STUN
+                setTimeout(resolve, 3000);
+            }
+        });
+    }
+
+    // 1. Логика звонящего
+    async function startCaller() {
         try {
-            localStream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-                video: false
-            });
-            return true;
-        } catch (err) {
-            statusEl.textContent = 'Нет доступа к микрофону: ' + err.message;
-            return false;
+            await initConnection();
+            document.getElementById('role-select').classList.add('hidden');
+            document.getElementById('caller-ui').classList.remove('hidden');
+            statusEl.textContent = 'Сбор сетевых данных (3 сек)...';
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            await waitForIce(pc);
+
+            document.getElementById('offer-out').value = btoa(JSON.stringify(pc.localDescription));
+            statusEl.textContent = 'Код готов! Отправьте его собеседнику';
+        } catch (e) {
+            statusEl.textContent = 'Ошибка: ' + e.message;
         }
     }
 
-    function setupCallEvents(call) {
-        currentCall = call;
-        dialControls.classList.add('hidden');
-        activeControls.classList.remove('hidden');
-
-        call.on('stream', (remoteStream) => {
-            remoteAudio.srcObject = remoteStream;
-            statusEl.textContent = 'Идет разговор...';
-        });
-
-        call.on('close', () => {
-            statusEl.textContent = 'Звонок завершен';
-            resetUI();
-        });
-
-        call.on('error', () => {
-            statusEl.textContent = 'Связь прервалась';
-            resetUI();
-        });
+    async function acceptAnswer() {
+        try {
+            const raw = document.getElementById('answer-in').value.trim();
+            if (!raw) return alert('Вставьте код ответа');
+            const answer = JSON.parse(atob(raw));
+            await pc.setRemoteDescription(new RTCSessionDescription(answer));
+            statusEl.textContent = 'Подключение...';
+        } catch (e) {
+            statusEl.textContent = 'Неверный код ответа';
+        }
     }
 
-    function resetUI() {
-        if (localStream) {
-            localStream.getTracks().forEach(track => track.stop());
-            localStream = null;
+    // 2. Логика принимающего звонок
+    async function startCallee() {
+        try {
+            await initConnection();
+            document.getElementById('role-select').classList.add('hidden');
+            document.getElementById('callee-ui').classList.remove('hidden');
+            statusEl.textContent = 'Вставьте код от звонящего';
+        } catch (e) {
+            statusEl.textContent = 'Ошибка: ' + e.message;
         }
-        currentCall = null;
-        incomingCall = null;
-        dialControls.classList.remove('hidden');
-        incomingControls.classList.add('hidden');
-        activeControls.classList.add('hidden');
+    }
+
+    async function createAnswer() {
+        try {
+            const raw = document.getElementById('offer-in').value.trim();
+            if (!raw) return alert('Вставьте код вызова');
+            statusEl.textContent = 'Генерация ответа (3 сек)...';
+
+            const offer = JSON.parse(atob(raw));
+            await pc.setRemoteDescription(new RTCSessionDescription(offer));
+
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await waitForIce(pc);
+
+            document.getElementById('answer-out').value = btoa(JSON.stringify(pc.localDescription));
+            document.getElementById('answer-box').classList.remove('hidden');
+            statusEl.textContent = 'Отправьте код ответа обратно!';
+        } catch (e) {
+            statusEl.textContent = 'Ошибка в коде вызова';
+        }
+    }
+
+    function copyText(elementId, btn) {
+        const text = document.getElementById(elementId).value;
+        navigator.clipboard.writeText(text);
+        const old = btn.textContent;
+        btn.textContent = 'Скопировано!';
+        setTimeout(() => btn.textContent = old, 1500);
     }
 </script>
 </body>
