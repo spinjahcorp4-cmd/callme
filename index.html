@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Голосовая комната</title>
     <!-- Загрузка MQTT с резервным зеркалом -->
-    <script src="https://jsdelivr.net" 
-            onerror="loadFallbackMqtt()"></script>
+    <script src="./mqtt.min.js"></script>
     <script>
         function loadFallbackMqtt() {
             const s = document.createElement('script');
