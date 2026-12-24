@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Прямой звонок</title>
+    <script src="https://unpkg.com"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+        .card { background: #1e1e1e; padding: 24px; border-radius: 16px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+        h2 { margin-top: 0; font-size: 20px; }
+        .id-box { background: #2c2c2c; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 16px; margin: 12px 0; word-break: break-all; user-select: all; color: #00e676; }
+        input { width: 100%; padding: 14px; margin: 10px 0; border-radius: 8px; border: 1px solid #333; background: #252525; color: #fff; font-size: 16px; box-sizing: border-box; text-align: center; }
+        button { width: 100%; padding: 15px; border: none; border-radius: 10px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 8px; transition: 0.2s; }
+        .btn-call { background: #00c853; color: #000; }
+        .btn-answer { background: #2979ff; color: #fff; animation: pulse 1.5s infinite; }
+        .btn-hangup { background: #ff1744; color: #fff; }
+        .hidden { display: none; }
+        #status { margin-top: 16px; font-size: 14px; color: #aaa; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Голосовая связь P2P</h2>
+    
+    <div>Ваш ID (отправьте собеседнику):</div>
+    <div id="my-id" class="id-box">Подключение к сети...</div>
+    <button id="copy-btn" style="background: #333; color: #fff; padding: 8px; font-size: 13px;">Скопировать ссылку для звонка</button>
+
+    <hr style="border-color: #333; margin: 20px 0;">
+
+    <div id="dial-controls">
+        <input type="text" id="peer-id-input" placeholder="Вставьте ID собеседника">
+        <button id="call-btn" class="btn-call">Позвонить</button>
+    </div>
+
+    <div id="incoming-controls" class="hidden">
+        <p style="color: #00e676; font-weight: bold;">Входящий звонок!</p>
+        <button id="answer-btn" class="btn-answer">Ответить</button>
+    </div>
+
+    <div id="active-controls" class="hidden">
+        <button id="hangup-btn" class="btn-hangup">Завершить разговор</button>
+    </div>
+
+    <div id="status">Ожидание...</div>
+    <audio id="remote-audio" autoplay></audio>
+</div>
+
+<script>
+    const myIdEl = document.getElementById('my-id');
+    const copyBtn = document.getElementById('copy-btn');
+    const peerInput = document.getElementById('peer-id-input');
+    const callBtn = document.getElementById('call-btn');
+    const answerBtn = document.getElementById('answer-btn');
+    const hangupBtn = document.getElementById('hangup-btn');
+    const dialControls = document.getElementById('dial-controls');
+    const incomingControls = document.getElementById('incoming-controls');
+    const activeControls = document.getElementById('active-controls');
+    const statusEl = document.getElementById('status');
+    const remoteAudio = document.getElementById('remote-audio');
+
+    let localStream = null;
+    let currentCall = null;
+    let incomingCall = null;
+
+    // Генерируем короткий удобный ID из 6 символов
+    const shortId = Math.random().toString(36).substring(2, 8).toUpperCase();
+
+    // Инициализация PeerJS с набором STUN-серверов для обхода NAT
+    const peer = new Peer(shortId, {
+        config: {
+            iceServers: [
+                { urls: 'stun:https://google.com' },
+                { urls: 'stun:https://google.com' },
+                { urls: 'stun:stun.yandex.ru:3478' },
+                { urls: 'stun:stun.sipnet.ru:3478' }
+            ]
+        }
+    });
+
+    peer.on('open', (id) => {
+        myIdEl.textContent = id;
+        statusEl.textContent = 'Готов к работе';
+        
+        // Если перешли по прямой ссылке с ?call=ID, автоматически подставляем ID
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetId = urlParams.get('call');
+        if (targetId) {
+            peerInput.value = targetId;
+            statusEl.textContent = 'Нажмите «Позвонить» для соединения';
+        }
+    });
+
+    peer.on('error', (err) => {
+        statusEl.textContent = 'Ошибка: ' + err.type;
+    });
+
+    // Копирование готовой ссылки со своим ID
+    copyBtn.onclick = () => {
+        const shareUrl = `${location.origin}${location.pathname}?call=${peer.id}`;
+        navigator.clipboard.writeText(shareUrl);
+        copyBtn.textContent = 'Ссылка скопирована!';
+        setTimeout(() => copyBtn.textContent = 'Скопировать ссылку для звонка', 2000);
+    };
+
+    // Исходящий звонок
+    callBtn.onclick = async () => {
+        const targetId = peerInput.value.trim().toUpperCase();
+        if (!targetId) return alert('Введите ID собеседника');
+        
+        if (!await getMicrophone()) return;
+        statusEl.textContent = 'Вызов ' + targetId + '...';
+        const call = peer.call(targetId, localStream);
+        setupCallEvents(call);
+    };
+
+    // Входящий звонок
+    peer.on('call', (call) => {
+        incomingCall = call;
+        dialControls.classList.add('hidden');
+        incomingControls.classList.remove('hidden');
+        statusEl.textContent = 'Вам звонит ' + call.peer;
+    });
+
+    // Ответ на входящий звонок
+    answerBtn.onclick = async () => {
+        if (!incomingCall) return;
+        if (!await getMicrophone()) return;
+        incomingCall.answer(localStream);
+        setupCallEvents(incomingCall);
+        incomingControls.classList.add('hidden');
+    };
+
+    // Завершение звонка
+    hangupBtn.onclick = () => {
+        if (currentCall) currentCall.close();
+        resetUI();
+    };
+
+    async function getMicrophone() {
+        try {
+            localStream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                video: false
+            });
+            return true;
+        } catch (err) {
+            statusEl.textContent = 'Нет доступа к микрофону: ' + err.message;
+            return false;
+        }
+    }
+
+    function setupCallEvents(call) {
+        currentCall = call;
+        dialControls.classList.add('hidden');
+        activeControls.classList.remove('hidden');
+
+        call.on('stream', (remoteStream) => {
+            remoteAudio.srcObject = remoteStream;
+            statusEl.textContent = 'Идет разговор...';
+        });
+
+        call.on('close', () => {
+            statusEl.textContent = 'Звонок завершен';
+            resetUI();
+        });
+
+        call.on('error', () => {
+            statusEl.textContent = 'Связь прервалась';
+            resetUI();
+        });
+    }
+
+    function resetUI() {
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+            localStream = null;
+        }
+        currentCall = null;
+        incomingCall = null;
+        dialControls.classList.remove('hidden');
+        incomingControls.classList.add('hidden');
+        activeControls.classList.add('hidden');
+    }
+</script>
+</body>
+</html>
