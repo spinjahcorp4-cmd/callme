@@ -3,23 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Голосовая комната</title>
-    <!-- Загрузка MQTT с резервным зеркалом -->
+    <title>Голосовая комната (Low Latency)</title>
     <script src="./mqtt.min.js"></script>
-    <script>
-        function loadFallbackMqtt() {
-            const s = document.createElement('script');
-            s.src = 'https://cloudflare.com';
-            document.head.appendChild(s);
-        }
-    </script>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
         .card { background: #1e1e1e; padding: 26px; border-radius: 18px; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
         h2 { margin-top: 0; font-size: 20px; }
-        button { width: 100%; padding: 16px; border: none; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; margin-top: 12px; transition: 0.2s; }
+        button { width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.2s; }
         .btn-green { background: #00c853; color: #000; }
-        .btn-gray { background: #2c2c2c; color: #fff; font-size: 14px; padding: 12px; }
+        .btn-gray { background: #2c2c2c; color: #fff; }
+        .btn-blue { background: #2979ff; color: #fff; }
         .btn-red { background: #ff1744; color: #fff; }
         .hidden { display: none; }
         #status { margin-top: 16px; font-size: 14px; color: #aaa; line-height: 1.4; }
@@ -38,9 +31,10 @@
     </div>
 
     <div id="active-ui" class="hidden">
-        <div style="margin: 15px 0; font-size: 17px; color: #00e676; font-weight: bold;">
-            <span class="live-dot"></span>Микрофон активен
+        <div style="margin: 12px 0; font-size: 17px; color: #00e676; font-weight: bold;">
+            <span class="live-dot"></span>В эфире (Low Latency)
         </div>
+        <button id="audio-out-btn" class="btn-blue" onclick="switchAudioOutput()">Переключить динамик</button>
         <button class="btn-red" onclick="location.reload()">Выйти из разговора</button>
     </div>
 
@@ -61,12 +55,15 @@
 
     const topic = 'p2p_voice_chat_ru/' + roomId;
     let mqttClient, pc, localStream;
+    let outputDevices = [];
+    let currentDeviceIndex = 0;
 
     const rtcConfig = {
         iceServers: [
             { urls: 'stun:stun.yandex.ru:3478' },
             { urls: 'stun:stun.sipnet.ru:3478' }
-        ]
+        ],
+        iceCandidatePoolSize: 2
     };
 
     function copyRoomLink() {
@@ -76,19 +73,48 @@
         setTimeout(() => btn.textContent = 'Скопировать ссылку для собеседника', 2000);
     }
 
-    async function joinRoom() {
-        if (typeof mqtt === 'undefined') {
-            statusEl.textContent = 'Ошибка: скрипт связи не загрузился. Проверьте интернет или обновите страницу.';
-            return;
-        }
-        if (!window.isSecureContext) {
-            statusEl.textContent = 'Ошибка: откройте сайт по HTTPS (GitHub Pages)';
+    // Оптимизация кодека Opus для минимальной задержки (10 мс фреймы вместо 20-40 мс)
+    function optimizeSdpForLowLatency(sdp) {
+        return sdp.replace(
+            /a=fmtp:111 (.*)/g,
+            'a=fmtp:111 $1;minptime=10;maxptime=10;useinbandfec=1;stereo=0'
+        );
+    }
+
+    // Попытка переключить аудиовыход (основной динамик / разговорный / гарнитура)
+    async function switchAudioOutput() {
+        const audio = document.getElementById('remote-audio');
+        if (!audio.setSinkId) {
+            statusEl.textContent = 'Ваш браузер не разрешает менять динамик программно — используйте наушники или убавьте громкость.';
             return;
         }
         try {
-            statusEl.textContent = 'Запрос доступа к микрофону...';
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            outputDevices = devices.filter(d => d.kind === 'audiooutput');
+            if (outputDevices.length <= 1) {
+                statusEl.textContent = 'Система скрывает ушной динамик от браузера. Подключите гарнитуру.';
+                return;
+            }
+            currentDeviceIndex = (currentDeviceIndex + 1) % outputDevices.length;
+            const nextDevice = outputDevices[currentDeviceIndex];
+            await audio.setSinkId(nextDevice.deviceId);
+            statusEl.textContent = 'Вывод: ' + (nextDevice.label || 'Динамик ' + (currentDeviceIndex + 1));
+        } catch (e) {
+            statusEl.textContent = 'Не удалось сменить динамик: ' + e.message;
+        }
+    }
+
+    async function joinRoom() {
+        try {
+            statusEl.textContent = 'Запрос микрофона...';
+            // Отключаем тяжелую программную фильтрацию браузера для снижения задержки
             localStream = await navigator.mediaDevices.getUserMedia({
-                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                audio: {
+                    echoCancellation: true,
+                    noiseSuppression: false,
+                    autoGainControl: false,
+                    latency: 0.01
+                },
                 video: false
             });
 
@@ -104,10 +130,6 @@
                 sendSignal({ type: 'ready' });
             });
 
-            mqttClient.on('error', (err) => {
-                statusEl.textContent = 'Ошибка брокера: ' + err.message;
-            });
-
             mqttClient.on('message', async (t, message) => {
                 const data = JSON.parse(message.toString());
                 if (data.sender === clientId) return;
@@ -115,6 +137,7 @@
                 if (data.type === 'ready') {
                     await createPeerConnection();
                     const offer = await pc.createOffer();
+                    offer.sdp = optimizeSdpForLowLatency(offer.sdp);
                     await pc.setLocalDescription(offer);
                     sendSignal({ type: 'offer', sdp: offer });
                 } 
@@ -122,6 +145,7 @@
                     await createPeerConnection();
                     await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
                     const answer = await pc.createAnswer();
+                    answer.sdp = optimizeSdpForLowLatency(answer.sdp);
                     await pc.setLocalDescription(answer);
                     sendSignal({ type: 'answer', sdp: answer });
                 } 
@@ -155,6 +179,10 @@
         };
 
         pc.ontrack = (event) => {
+            // Убираем буфер задержки воспроизведения
+            if (event.receiver && 'playoutDelayHint' in event.receiver) {
+                event.receiver.playoutDelayHint = 0;
+            }
             const audio = document.getElementById('remote-audio');
             audio.srcObject = event.streams[0];
             audio.play().catch(() => {});
@@ -162,9 +190,9 @@
 
         pc.onconnectionstatechange = () => {
             if (pc.connectionState === 'connected') {
-                statusEl.textContent = 'Собеседник на связи! Можно говорить.';
+                statusEl.textContent = 'На связи! Задержка минимизирована.';
             } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-                statusEl.textContent = 'Собеседник отключился или связь прервалась.';
+                statusEl.textContent = 'Связь прервалась.';
             }
         };
     }
