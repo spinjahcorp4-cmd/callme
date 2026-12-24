@@ -1,201 +1,88 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Голосовая комната (Low Latency)</title>
-    <script src="./mqtt.min.js"></script>
-    <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
-        .card { background: #1e1e1e; padding: 26px; border-radius: 18px; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
-        h2 { margin-top: 0; font-size: 20px; }
-        button { width: 100%; padding: 15px; border: none; border-radius: 12px; font-size: 15px; font-weight: bold; cursor: pointer; margin-top: 10px; transition: 0.2s; }
-        .btn-green { background: #00c853; color: #000; }
-        .btn-gray { background: #2c2c2c; color: #fff; }
-        .btn-blue { background: #2979ff; color: #fff; }
-        .btn-red { background: #ff1744; color: #fff; }
-        .hidden { display: none; }
-        #status { margin-top: 16px; font-size: 14px; color: #aaa; line-height: 1.4; }
-        .live-dot { display: inline-block; width: 10px; height: 10px; background: #00e676; border-radius: 50%; margin-right: 6px; animation: blink 1s infinite; }
-        @keyframes blink { 50% { opacity: 0.3; } }
-    </style>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Голосовая комната (Low Latency)</title><script src="./mqtt.min.js"></script>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#121212;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box}
+.card{background:#1e1e1e;padding:26px;border-radius:18px;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+h2{margin-top:0;font-size:20px}button{width:100%;padding:15px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;margin-top:10px;transition:.2s}
+.g{background:#00c853;color:#000}.gr{background:#2c2c2c;color:#fff}.b{background:#2979ff;color:#fff}.r{background:#ff1744;color:#fff}.h{display:none!important}
+#st{margin-top:16px;font-size:14px;color:#aaa;line-height:1.4}.dot{display:inline-block;width:10px;height:10px;background:#00e676;border-radius:50%;margin-right:6px;animation:b 1s infinite}@keyframes b{50%{opacity:.3}}
+.cb{margin-top:16px;border-top:1px solid #2c2c2c;padding-top:14px;text-align:left}#cm{height:180px;overflow-y:auto;background:#161616;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.m{max-width:82%;padding:8px 12px;border-radius:12px;word-wrap:break-word;line-height:1.35}.me{align-self:flex-end;background:#2979ff;border-bottom-right-radius:4px}.pe{align-self:flex-start;background:#2c2c2c;border-bottom-left-radius:4px}
+.m img{max-width:100%;border-radius:8px;display:block;cursor:pointer}.cc{display:flex;gap:6px;margin-top:8px;align-items:center}
+.cc input[type=text]{flex:1;background:#2c2c2c;border:none;border-radius:10px;padding:11px 12px;color:#fff;font-size:14px;outline:0;min-width:0}.ib{width:auto;margin:0;padding:10px 12px;border-radius:10px;font-size:16px;flex-shrink:0}
+</style>
 </head>
 <body>
-
 <div class="card">
-    <h2>Голосовая связь</h2>
-    
-    <div id="start-ui">
-        <button id="join-btn" class="btn-green" onclick="joinRoom()">Войти в разговор</button>
-        <button id="share-btn" class="btn-gray" onclick="copyRoomLink()">Скопировать ссылку для собеседника</button>
-    </div>
-
-    <div id="active-ui" class="hidden">
-        <div style="margin: 12px 0; font-size: 17px; color: #00e676; font-weight: bold;">
-            <span class="live-dot"></span>В эфире (Low Latency)
-        </div>
-        <button id="audio-out-btn" class="btn-blue" onclick="switchAudioOutput()">Переключить динамик</button>
-        <button class="btn-red" onclick="location.reload()">Выйти из разговора</button>
-    </div>
-
-    <div id="status">Нажмите «Войти в разговор»</div>
-    <audio id="remote-audio" autoplay playsinline></audio>
+<h2>Голосовая связь</h2>
+<div id="s-ui"><button class="g" onclick="join()">Войти в разговор</button><button id="sh" class="gr" onclick="cp()">Скопировать ссылку для собеседника</button></div>
+<div id="a-ui" class="h">
+<div style="margin:12px 0;font-size:17px;color:#00e676;font-weight:700"><span class="dot"></span>В эфире (Low Latency)</div>
+<button class="b" onclick="swOut()">Переключить динамик</button><button class="r" onclick="location.reload()">Выйти из разговора</button>
+<div class="cb"><div id="cm"></div><div class="cc"><input type="file" id="ii" accept="image/*" class="h" onchange="onImg(event)"><button class="gr ib" onclick="ii.click()">📎</button><input type="text" id="ci" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')tx()"><button class="g ib" onclick="tx()">➤</button></div></div>
 </div>
-
+<div id="st">Нажмите «Войти в разговор»</div><audio id="au" autoplay playsinline></audio>
+</div>
 <script>
-    const statusEl = document.getElementById('status');
-    const clientId = 'user_' + Math.random().toString(36).substring(2, 10);
-    
-    const urlParams = new URLSearchParams(window.location.search);
-    let roomId = urlParams.get('room');
-    if (!roomId) {
-        roomId = Math.random().toString(36).substring(2, 10);
-        window.history.replaceState(null, '', '?room=' + roomId);
-    }
-
-    const topic = 'p2p_voice_chat_ru/' + roomId;
-    let mqttClient, pc, localStream;
-    let outputDevices = [];
-    let currentDeviceIndex = 0;
-
-    const rtcConfig = {
-        iceServers: [
-            { urls: 'stun:stun.yandex.ru:3478' },
-            { urls: 'stun:stun.sipnet.ru:3478' }
-        ],
-        iceCandidatePoolSize: 2
+const $=id=>document.getElementById(id),cid='u_'+Math.random().toString(36).slice(2,10);
+let rm=new URLSearchParams(location.search).get('room')||(history.replaceState(0,'','?room='+(r=Math.random().toString(36).slice(2,10))),r);
+const tp='p2p_voice_chat_ru/'+rm,cfg={iceServers:[{urls:'stun:stun.yandex.ru:3478'},{urls:'stun:stun.sipnet.ru:3478'}],iceCandidatePoolSize:2};
+let mq,pc,ls,dc,devs=[],idx=0,buf={};
+const cp=()=>{navigator.clipboard.writeText(location.href);$('sh').textContent='Ссылка скопирована!';setTimeout(()=>$('sh').textContent='Скопировать ссылку для собеседника',2e3)};
+const opt=s=>s.replace(/a=fmtp:111 (.*)/g,'a=fmtp:111 $1;minptime=10;maxptime=10;useinbandfec=1;stereo=0');
+const pub=p=>mq.publish(tp,JSON.stringify({...p,sender:cid}));
+async function swOut(){
+    if(!$('au').setSinkId)return $('st').textContent='Ваш браузер не разрешает менять динамик программно — используйте наушники или убавьте громкость.';
+    try{devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput');if(devs.length<=1)return $('st').textContent='Система скрывает ушной динамик от браузера. Подключите гарнитуру.';idx=(idx+1)%devs.length;await $('au').setSinkId(devs[idx].deviceId);$('st').textContent='Вывод: '+(devs[idx].label||'Динамик '+(idx+1))}catch(e){$('st').textContent='Не удалось сменить динамик: '+e.message}
+}
+async function join(){
+    try{
+        $('st').textContent='Запрос микрофона...';
+        ls=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:1,noiseSuppression:0,autoGainControl:0,latency:.01},video:0});
+        $('s-ui').classList.add('h');$('a-ui').classList.remove('h');$('st').textContent='Подключение к комнате...';
+        mq=mqtt.connect('wss://broker.emqx.io:8084/mqtt',{clientId:cid});
+        mq.on('connect',()=>{mq.subscribe(tp);$('st').textContent='Ожидание собеседника в комнате...';pub({type:'ready'})});
+        mq.on('message',async(_,m)=>{
+            const d=JSON.parse(m);if(d.sender===cid)return;
+            if(d.type==='ready'){await mkPc(1);const o=await pc.createOffer();o.sdp=opt(o.sdp);await pc.setLocalDescription(o);pub({type:'offer',sdp:o})}
+            else if(d.type==='offer'){await mkPc(0);await pc.setRemoteDescription(new RTCSessionDescription(d.sdp));const a=await pc.createAnswer();a.sdp=opt(a.sdp);await pc.setLocalDescription(a);pub({type:'answer',sdp:a})}
+            else if(d.type==='answer'&&pc)await pc.setRemoteDescription(new RTCSessionDescription(d.sdp));
+            else if(d.type==='candidate'&&pc)await pc.addIceCandidate(new RTCIceCandidate(d.candidate));
+        });
+    }catch(e){$('st').textContent='Ошибка: '+e.message}
+}
+async function mkPc(init){
+    if(pc)pc.close();pc=new RTCPeerConnection(cfg);ls.getTracks().forEach(t=>pc.addTrack(t,ls));
+    init?setDc(dc=pc.createDataChannel('chat')):pc.ondatachannel=e=>setDc(dc=e.channel);
+    pc.onicecandidate=e=>e.candidate&&pub({type:'candidate',candidate:e.candidate});
+    pc.ontrack=e=>{if(e.receiver&&'playoutDelayHint'in e.receiver)e.receiver.playoutDelayHint=0;$('au').srcObject=e.streams[0];$('au').play().catch(()=>{})};
+    pc.onconnectionstatechange=()=>pc.connectionState==='connected'?$('st').textContent='На связи! Задержка минимизирована.':(['disconnected','failed'].includes(pc.connectionState)&&($('st').textContent='Связь прервалась.'));
+}
+function setDc(c){
+    c.onmessage=e=>{
+        const m=JSON.parse(e.data);
+        if(m.t==='txt')addM(m.c,0,0);
+        else if(m.t==='img'){(buf[m.id]=buf[m.id]||[])[m.i]=m.d;if(buf[m.id].filter(Boolean).length===m.n){addM(buf[m.id].join(''),0,1);delete buf[m.id]}}
     };
-
-    function copyRoomLink() {
-        navigator.clipboard.writeText(window.location.href);
-        const btn = document.getElementById('share-btn');
-        btn.textContent = 'Ссылка скопирована!';
-        setTimeout(() => btn.textContent = 'Скопировать ссылку для собеседника', 2000);
-    }
-
-    // Оптимизация кодека Opus для минимальной задержки (10 мс фреймы вместо 20-40 мс)
-    function optimizeSdpForLowLatency(sdp) {
-        return sdp.replace(
-            /a=fmtp:111 (.*)/g,
-            'a=fmtp:111 $1;minptime=10;maxptime=10;useinbandfec=1;stereo=0'
-        );
-    }
-
-    // Попытка переключить аудиовыход (основной динамик / разговорный / гарнитура)
-    async function switchAudioOutput() {
-        const audio = document.getElementById('remote-audio');
-        if (!audio.setSinkId) {
-            statusEl.textContent = 'Ваш браузер не разрешает менять динамик программно — используйте наушники или убавьте громкость.';
-            return;
-        }
-        try {
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            outputDevices = devices.filter(d => d.kind === 'audiooutput');
-            if (outputDevices.length <= 1) {
-                statusEl.textContent = 'Система скрывает ушной динамик от браузера. Подключите гарнитуру.';
-                return;
-            }
-            currentDeviceIndex = (currentDeviceIndex + 1) % outputDevices.length;
-            const nextDevice = outputDevices[currentDeviceIndex];
-            await audio.setSinkId(nextDevice.deviceId);
-            statusEl.textContent = 'Вывод: ' + (nextDevice.label || 'Динамик ' + (currentDeviceIndex + 1));
-        } catch (e) {
-            statusEl.textContent = 'Не удалось сменить динамик: ' + e.message;
-        }
-    }
-
-    async function joinRoom() {
-        try {
-            statusEl.textContent = 'Запрос микрофона...';
-            // Отключаем тяжелую программную фильтрацию браузера для снижения задержки
-            localStream = await navigator.mediaDevices.getUserMedia({
-                audio: {
-                    echoCancellation: true,
-                    noiseSuppression: false,
-                    autoGainControl: false,
-                    latency: 0.01
-                },
-                video: false
-            });
-
-            document.getElementById('start-ui').classList.add('hidden');
-            document.getElementById('active-ui').classList.remove('hidden');
-            statusEl.textContent = 'Подключение к комнате...';
-
-            mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId });
-
-            mqttClient.on('connect', () => {
-                mqttClient.subscribe(topic);
-                statusEl.textContent = 'Ожидание собеседника в комнате...';
-                sendSignal({ type: 'ready' });
-            });
-
-            mqttClient.on('message', async (t, message) => {
-                const data = JSON.parse(message.toString());
-                if (data.sender === clientId) return;
-
-                if (data.type === 'ready') {
-                    await createPeerConnection();
-                    const offer = await pc.createOffer();
-                    offer.sdp = optimizeSdpForLowLatency(offer.sdp);
-                    await pc.setLocalDescription(offer);
-                    sendSignal({ type: 'offer', sdp: offer });
-                } 
-                else if (data.type === 'offer') {
-                    await createPeerConnection();
-                    await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-                    const answer = await pc.createAnswer();
-                    answer.sdp = optimizeSdpForLowLatency(answer.sdp);
-                    await pc.setLocalDescription(answer);
-                    sendSignal({ type: 'answer', sdp: answer });
-                } 
-                else if (data.type === 'answer') {
-                    if (pc) await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-                } 
-                else if (data.type === 'candidate') {
-                    if (pc) await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-                }
-            });
-
-        } catch (err) {
-            statusEl.textContent = 'Ошибка: ' + err.message;
-        }
-    }
-
-    function sendSignal(payload) {
-        payload.sender = clientId;
-        mqttClient.publish(topic, JSON.stringify(payload));
-    }
-
-    async function createPeerConnection() {
-        if (pc) pc.close();
-        pc = new RTCPeerConnection(rtcConfig);
-        localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-
-        pc.onicecandidate = (event) => {
-            if (event.candidate) {
-                sendSignal({ type: 'candidate', candidate: event.candidate });
-            }
-        };
-
-        pc.ontrack = (event) => {
-            // Убираем буфер задержки воспроизведения
-            if (event.receiver && 'playoutDelayHint' in event.receiver) {
-                event.receiver.playoutDelayHint = 0;
-            }
-            const audio = document.getElementById('remote-audio');
-            audio.srcObject = event.streams[0];
-            audio.play().catch(() => {});
-        };
-
-        pc.onconnectionstatechange = () => {
-            if (pc.connectionState === 'connected') {
-                statusEl.textContent = 'На связи! Задержка минимизирована.';
-            } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
-                statusEl.textContent = 'Связь прервалась.';
-            }
-        };
-    }
+}
+function tx(){const t=$('ci').value.trim();if(!t)return;if(!dc||dc.readyState!=='open')return $('st').textContent='Дождитесь подключения собеседника для отправки.';dc.send(JSON.stringify({t:'txt',c:t}));addM(t,1,0);$('ci').value=''}
+function onImg(e){
+    const f=e.target.files[0];e.target.value='';if(!f||!dc||dc.readyState!=='open')return;
+    const rd=new FileReader();rd.onload=ev=>{const im=new Image();im.onload=()=>{
+        const c=document.createElement('canvas'),k=Math.min(1,1e3/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+        c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+        const u=c.toDataURL('image/jpeg',.8),sz=16e3,n=Math.ceil(u.length/sz),id=Math.random().toString(36).slice(2,9);
+        for(let i=0;i<n;i++)dc.send(JSON.stringify({t:'img',id,i,n,d:u.slice(i*sz,(i+1)*sz)}));addM(u,1,1);
+    };im.src=ev.target.result};rd.readAsDataURL(f);
+}
+function addM(c,me,im){
+    const d=document.createElement('div');d.className='m '+(me?'me':'pe');
+    if(im){const i=document.createElement('img');i.src=c;i.onclick=()=>window.open('').document.write(`<img src="${c}" style="max-width:100%">`);d.appendChild(i)}else d.textContent=c;
+    $('cm').appendChild(d);$('cm').scrollTop=$('cm').scrollHeight;
+}
 </script>
 </body>
 </html>
