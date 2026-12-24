@@ -4,7 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Голосовая комната</title>
-    <script src="https://jsdelivr.net"></script>
+    <!-- Загрузка MQTT с резервным зеркалом -->
+    <script src="https://jsdelivr.net" 
+            onerror="loadFallbackMqtt()"></script>
+    <script>
+        function loadFallbackMqtt() {
+            const s = document.createElement('script');
+            s.src = 'https://cloudflare.com';
+            document.head.appendChild(s);
+        }
+    </script>
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
         .card { background: #1e1e1e; padding: 26px; border-radius: 18px; width: 100%; max-width: 360px; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
@@ -44,7 +53,6 @@
     const statusEl = document.getElementById('status');
     const clientId = 'user_' + Math.random().toString(36).substring(2, 10);
     
-    // Берем имя комнаты из ссылки (?room=...) или создаем уникальное при первом открытии
     const urlParams = new URLSearchParams(window.location.search);
     let roomId = urlParams.get('room');
     if (!roomId) {
@@ -70,6 +78,10 @@
     }
 
     async function joinRoom() {
+        if (typeof mqtt === 'undefined') {
+            statusEl.textContent = 'Ошибка: скрипт связи не загрузился. Проверьте интернет или обновите страницу.';
+            return;
+        }
         if (!window.isSecureContext) {
             statusEl.textContent = 'Ошибка: откройте сайт по HTTPS (GitHub Pages)';
             return;
@@ -85,22 +97,23 @@
             document.getElementById('active-ui').classList.remove('hidden');
             statusEl.textContent = 'Подключение к комнате...';
 
-            // Подключаемся к бесплатному MQTT-брокеру через защищенный WebSocket
             mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', { clientId });
 
             mqttClient.on('connect', () => {
                 mqttClient.subscribe(topic);
                 statusEl.textContent = 'Ожидание собеседника в комнате...';
-                // Сообщаем комнате, что мы вошли
                 sendSignal({ type: 'ready' });
+            });
+
+            mqttClient.on('error', (err) => {
+                statusEl.textContent = 'Ошибка брокера: ' + err.message;
             });
 
             mqttClient.on('message', async (t, message) => {
                 const data = JSON.parse(message.toString());
-                if (data.sender === clientId) return; // Игнорируем свои же сообщения
+                if (data.sender === clientId) return;
 
                 if (data.type === 'ready') {
-                    // Собеседник уже здесь или только что зашел — инициируем звонок
                     await createPeerConnection();
                     const offer = await pc.createOffer();
                     await pc.setLocalDescription(offer);
