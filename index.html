@@ -18,17 +18,17 @@ h2{margin-top:0;font-size:20px}button{width:100%;padding:15px;border:none;border
 <body>
 <div class="card">
 <h2>Голосовая связь</h2>
-<div id="s-ui"><button class="g" onclick="join()">Войти в разговор</button><button id="sh" class="gr" onclick="cp()">Скопировать ссылку для собеседника</button></div>
+<div id="s-ui"><button type="button" class="g" onclick="join()">Войти в разговор</button><button type="button" id="sh" class="gr" onclick="cp()">Скопировать ссылку для собеседника</button></div>
 <div id="a-ui" class="h">
 <div style="margin:12px 0;font-size:17px;color:#00e676;font-weight:700"><span class="dot"></span>В эфире (Low Latency)</div>
-<button class="b" onclick="swOut()">Переключить динамик</button><button class="r" onclick="location.reload()">Выйти из разговора</button>
-<div class="cb"><div id="cm"></div><div class="cc"><input type="file" id="ii" accept="image/*" class="h" onchange="onImg(event)"><button class="gr ib" onclick="ii.click()">📎</button><input type="text" id="ci" placeholder="Сообщение..." onkeydown="if(event.key==='Enter')tx()"><button class="g ib" onclick="tx()">➤</button></div></div>
+<button type="button" class="b" onclick="swOut()">Переключить динамик</button><button type="button" class="r" onclick="location.reload()">Выйти из разговора</button>
+<div class="cb"><div id="cm"></div><div class="cc"><input type="file" id="ii" accept="image/*" class="h" onchange="onImg(event)"><button type="button" class="gr ib" onclick="$('ii').click()">📎</button><input type="text" id="ci" placeholder="Сообщение..." onkeydown="if(event.key==='Enter'){event.preventDefault();tx()}"><button type="button" class="g ib" onclick="tx()">➤</button></div></div>
 </div>
 <div id="st">Нажмите «Войти в разговор»</div><audio id="au" autoplay playsinline></audio>
 </div>
 <script>
 const $=id=>document.getElementById(id),cid='u_'+Math.random().toString(36).slice(2,10);
-let rm=new URLSearchParams(location.search).get('room')||(history.replaceState(0,'','?room='+(r=Math.random().toString(36).slice(2,10))),r);
+let r,rm=new URLSearchParams(location.search).get('room')||(history.replaceState(0,'','?room='+(r=Math.random().toString(36).slice(2,10))),r);
 const tp='p2p_voice_chat_ru/'+rm,cfg={iceServers:[{urls:'stun:stun.yandex.ru:3478'},{urls:'stun:stun.sipnet.ru:3478'}],iceCandidatePoolSize:2};
 let mq,pc,ls,dc,devs=[],idx=0,buf={};
 const cp=()=>{navigator.clipboard.writeText(location.href);$('sh').textContent='Ссылка скопирована!';setTimeout(()=>$('sh').textContent='Скопировать ссылку для собеседника',2e3)};
@@ -56,26 +56,31 @@ async function join(){
 }
 async function mkPc(init){
     if(pc)pc.close();pc=new RTCPeerConnection(cfg);ls.getTracks().forEach(t=>pc.addTrack(t,ls));
-    init?setDc(dc=pc.createDataChannel('chat')):pc.ondatachannel=e=>setDc(dc=e.channel);
+    init?setDc(dc=pc.createDataChannel('chat',{ordered:true})):pc.ondatachannel=e=>setDc(dc=e.channel);
     pc.onicecandidate=e=>e.candidate&&pub({type:'candidate',candidate:e.candidate});
     pc.ontrack=e=>{if(e.receiver&&'playoutDelayHint'in e.receiver)e.receiver.playoutDelayHint=0;$('au').srcObject=e.streams[0];$('au').play().catch(()=>{})};
     pc.onconnectionstatechange=()=>pc.connectionState==='connected'?$('st').textContent='На связи! Задержка минимизирована.':(['disconnected','failed'].includes(pc.connectionState)&&($('st').textContent='Связь прервалась.'));
 }
 function setDc(c){
+    c.bufferedAmountLowThreshold=65536;
     c.onmessage=e=>{
         const m=JSON.parse(e.data);
         if(m.t==='txt')addM(m.c,0,0);
         else if(m.t==='img'){(buf[m.id]=buf[m.id]||[])[m.i]=m.d;if(buf[m.id].filter(Boolean).length===m.n){addM(buf[m.id].join(''),0,1);delete buf[m.id]}}
     };
 }
-function tx(){const t=$('ci').value.trim();if(!t)return;if(!dc||dc.readyState!=='open')return $('st').textContent='Дождитесь подключения собеседника для отправки.';dc.send(JSON.stringify({t:'txt',c:t}));addM(t,1,0);$('ci').value=''}
+function tx(){const t=$('ci').value.trim();if(!t)return;if(!dc||dc.readyState!=='open')return $('st').textContent='Чат ещё не готов, подождите секунду...';dc.send(JSON.stringify({t:'txt',c:t}));addM(t,1,0);$('ci').value=''}
 function onImg(e){
     const f=e.target.files[0];e.target.value='';if(!f||!dc||dc.readyState!=='open')return;
-    const rd=new FileReader();rd.onload=ev=>{const im=new Image();im.onload=()=>{
-        const c=document.createElement('canvas'),k=Math.min(1,1e3/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    const rd=new FileReader();rd.onload=ev=>{const im=new Image();im.onload=async()=>{
+        const c=document.createElement('canvas'),k=Math.min(1,800/Math.max(im.width,im.height));c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
         c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-        const u=c.toDataURL('image/jpeg',.8),sz=16e3,n=Math.ceil(u.length/sz),id=Math.random().toString(36).slice(2,9);
-        for(let i=0;i<n;i++)dc.send(JSON.stringify({t:'img',id,i,n,d:u.slice(i*sz,(i+1)*sz)}));addM(u,1,1);
+        const u=c.toDataURL('image/jpeg',.7),sz=8e3,n=Math.ceil(u.length/sz),id=Math.random().toString(36).slice(2,9);
+        addM(u,1,1);
+        for(let i=0;i<n;i++){
+            if(dc.bufferedAmount>262144)await new Promise(r=>dc.onbufferedamountlow=r);
+            dc.send(JSON.stringify({t:'img',id,i,n,d:u.slice(i*sz,(i+1)*sz)}));
+        }
     };im.src=ev.target.result};rd.readAsDataURL(f);
 }
 function addM(c,me,im){
